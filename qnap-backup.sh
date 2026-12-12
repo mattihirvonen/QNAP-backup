@@ -16,7 +16,7 @@ MOUNT='/tmp/BACKUP-MEDIA'            # Development time:  fake for PC testing
 MOUNT='/share/HD-PZU3-black'         # Symlink point to:  external/DEV3902_1/
 MOUNT='/share/WD30-RED'              # Symlink point to:  external/DEV3804_1/
 
-BACKUP='BACKUP'                      # Backup destination directory name in $MOUNT
+BACKUP='BACKUP'                      # RSYNC's backup directory name in $MOUNT
 
 #--------------------------------------------------------------
 # Parse command line options
@@ -25,24 +25,26 @@ SRCFILE=""
 VERBOSE=""
 DRY_RUN=""
 UPDATE=""
+CKSUM=""
 HELP=0
 LOGS=0
 BKUP=0
 TEST=0
 
 
-while getopts "+hvdlm:b:Bs:" opt; do
+while getopts "+hbcdluvM:B:S:" opt; do
   case "$opt" in
     +) TEST=1 ;;
     h) HELP=1 ;;
     l) LOGS=1 ;;
-    B) BKUP=1 ;;
-    v) VERBOSE="-v" ;;
-    d) DRY_RUN="--dry-run" ;;
-    s) SRCFILE="$OPTARG" ;;
+    b) BKUP=1 ;;
+    c) CKSUM="-c" ;;
     u) UPDATE="--update" ;;
-    b) BACKUP="$OPTARG" ;;
-    m) MOUNT="$OPTARG" ;;
+    d) DRY_RUN="--dry-run" ;;
+    v) VERBOSE="-v" ;;
+    S) SRCFILE="$OPTARG" ;;
+    B) BACKUP="$OPTARG" ;;
+    M) MOUNT="$OPTARG" ;;
    \?) echo "Unknown option: -$OPTARG" >&2; exit 1 ;;
   esac
 done
@@ -102,10 +104,16 @@ do_rsync () {
         DO_BACKUP="--backup --backup-dir=$BACKUP_DIR"
     fi
 
-    EXCLUDE="--exclude '.@__thumb'"
-    EXCLUDE="$EXCLUDE --exclude '.pio'"
 
-    COMMAND="rsync $DRY_RUN -a $VERBOSE --whole-file $UPDATE $DO_LOG $DO_BACKUP $EXCLUDE $SRC_DIR $DST_DIR"
+    EXCLUDE="--exclude '@Recycle'"
+    EXCLUDE=" $EXCLUDE --exclude '@Recently-Snapshot'"
+    EXCLUDE=" $EXCLUDE --exclude '.@__thumb'"
+    EXCLUDE=" $EXCLUDE --exclude '.@upload_cache'"
+    EXCLUDE=" $EXCLUDE --exclude '.streams'"
+    EXCLUDE=" $EXCLUDE --exclude '.syncin_db'"
+    EXCLUDE=" $EXCLUDE --exclude '.pio'"
+
+    COMMAND="rsync $DRY_RUN -a $CKSUM $VERBOSE --whole-file $UPDATE $DO_LOG $DO_BACKUP $EXCLUDE $SRC_DIR $DST_DIR"
 
     echo $COMMAND
     echo ""
@@ -159,13 +167,15 @@ do_help () {
     echo "Command line options:"
     echo ""
     echo "  -h             this help"
-    echo "  -d             RSYNC --dry-run"
+    echo "  -d             RSYNC  --dry-run"
+    echo "  -c             RSYNC  compare check sum (not file time stamp and size)"
     echo "  -l             enable RSYNC log file"
+    echo "  -u             skip files that are newer on the receiver"
     echo "  -v             enable RSYNC verbose"
-    echo "  -B             enable RSYNC's own over write backup feature (to directory 'BACKUP-rsync')"
-    echo "  -m dirname     backup device mount point directory name (default is '$MOUNT')"
-    echo "  -b dirname     backup directory name in backup mount point (default is '$BACKUP')"
-    echo "  -s filename    text file for backup source directories list"
+    echo "  -b             enable RSYNC's own over write backup feature (to directory 'BACKUP-rsync')"
+    echo "  -M dirname     backup device mount point directory name (default is '$MOUNT')"
+    echo "  -B dirname     backup directory name in backup mount point (default is '$BACKUP')"
+    echo "  -S filename    text file for backup source directories list"
     echo ""
 }
 
